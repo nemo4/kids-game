@@ -205,8 +205,38 @@ const STAR=on=>`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 l5.3 
 const ICON={
 home:`<svg viewBox="0 0 24 24"><path d="M3 11 L12 3 L21 11 V21 H15 V15 H9 V21 H3Z" fill="#ff7fae"/></svg>`,
 back:`<svg viewBox="0 0 24 24"><path d="M15 4 L7 12 L15 20" stroke="#ff7fae" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-spk:`<svg viewBox="0 0 24 24"><path d="M4 9 H8 L13 4 V20 L8 15 H4Z" fill="#ff7fae"/><path d="M16 8 Q19 12 16 16 M18.5 5.5 Q23 12 18.5 18.5" stroke="#ff7fae" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`
+spk:`<svg viewBox="0 0 24 24"><path d="M4 9 H8 L13 4 V20 L8 15 H4Z" fill="#ff7fae"/><path d="M16 8 Q19 12 16 16 M18.5 5.5 Q23 12 18.5 18.5" stroke="#ff7fae" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`,
+// 전체화면 들어가기 / 나오기
+fsOn:`<svg viewBox="0 0 24 24"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15" stroke="#ff7fae" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+fsOff:`<svg viewBox="0 0 24 24"><path d="M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20" stroke="#ff7fae" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 };
+
+/* ---------- 전체화면 (F11처럼 주소창까지 숨김) ----------
+   안드로이드 Chrome·삼성 인터넷·PC·아이패드에서 동작.
+   아이폰 Safari는 동영상 외 전체화면을 막아 두어 지원 여부 검사에서 걸러지고, 버튼이 아예 보이지 않음. */
+const FS={
+  ok:!!(document.fullscreenEnabled||document.webkitFullscreenEnabled),
+  on:()=>!!(document.fullscreenElement||document.webkitFullscreenElement),
+  toggle(){
+    const d=document,el=d.documentElement;
+    try{
+      const p=FS.on()
+        ?(d.exitFullscreen?d.exitFullscreen():d.webkitExitFullscreen())
+        :(el.requestFullscreen?el.requestFullscreen():el.webkitRequestFullscreen());
+      // 인앱 브라우저 등에서 거절되면 조용히 무시 (게임은 그대로 진행)
+      if(p&&p.catch)p.catch(()=>{});
+    }catch(e){}
+  }
+};
+// 화면마다 상단 바에 넣는 버튼 (미지원 기기는 빈 문자열)
+const fsBtn=()=>FS.ok?`<button class="ib" id="fs" aria-label="${FS.on()?'전체화면 끄기':'전체화면'}">${FS.on()?ICON.fsOff:ICON.fsOn}</button>`:'';
+// 화면이 다시 그려져도 동작하도록 문서 전체에서 클릭을 받음
+document.addEventListener('click',e=>{if(e.target.closest('#fs'))FS.toggle()});
+// 뒤로가기 동작 등으로 전체화면이 풀리면 아이콘도 맞춰서 바꿈
+['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,()=>{
+  const b=document.getElementById('fs');if(!b)return;
+  b.innerHTML=FS.on()?ICON.fsOff:ICON.fsOn;b.setAttribute('aria-label',FS.on()?'전체화면 끄기':'전체화면');
+}));
 
 /* ---------- money pictures ---------- */
 const moneyHTML=(v,attrs='')=>v>=1000?`<div class="bill" data-v="${v}" ${attrs} role="img" aria-label="${won(v)} 지폐">${v.toLocaleString('ko-KR')}<small>원</small></div>`:`<div class="coin c${v}" data-v="${v}" ${attrs} role="img" aria-label="${won(v)} 동전"><i class="v">${v}</i><i class="w">원</i></div>`;
@@ -242,7 +272,7 @@ const load=()=>{try{return JSON.parse(localStorage.getItem('kongkong-money')||'{
 /* ---------- screens ---------- */
 function home(){
   G=null;try{speechSynthesis.cancel()}catch(e){}
-  app.innerHTML=`<a class="hub" href="${HUB_URL}">${ICON.back}NEMO 허브로</a><h1>포리네 콩콩마을 돈 놀이</h1><p class="sub">친구를 골라서 돈 계산 놀이를 해요</p>
+  app.innerHTML=`<div class="top"><a class="hub" href="${HUB_URL}">${ICON.back}NEMO 허브로</a><span style="flex:1"></span>${fsBtn()}</div><h1>포리네 콩콩마을 돈 놀이</h1><p class="sub">친구를 골라서 돈 계산 놀이를 해요</p>
   <div class="hero">${CH.doto.svg}<span class="big">${CH.pori.svg.replace('<svg','<svg class="big"')}</span>${CH.ban.svg}</div>
   <div class="modes">${MODES.map(m=>{const got=sum(Object.entries(S.best).filter(([k])=>k.startsWith(m.id)).map(([,v])=>v));return`<button class="mode m-${m.id}" data-m="${m.id}">${CH[m.who].svg}<b>${m.title}</b><span>${m.desc}</span><span class="got">${got?`모은 별 ${got}개`:'&nbsp;'}</span></button>`}).join('')}</div>
   <details class="parent"><summary>부모님께</summary><p>한 판은 5문제예요. 틀려도 점수가 깎이지 않고, 다시 고르거나 힌트를 보며 끝까지 풀면 별을 하나씩 받아요.</p><p>1단계는 10원·100원 동전으로 500원까지, 2단계는 10·50·100·500원 동전으로 1,000원까지, 3단계는 천 원 지폐까지 써서 5,000원까지예요. 동전과 지폐는 연습용 그림이고, 물건값도 연습용 금액이에요.</p><p>소리는 기기의 한국어 음성으로 읽어 줘요. 오른쪽 위 스피커 단추로 끌 수 있어요.</p></details>`;
@@ -250,7 +280,7 @@ function home(){
 }
 function levels(mid){
   const m=MODES.find(x=>x.id===mid),c=CH[m.who];
-  app.innerHTML=`<div class="top"><button class="ib" id="bk" aria-label="처음으로">${ICON.back}</button><div class="prog"></div></div>
+  app.innerHTML=`<div class="top"><button class="ib" id="bk" aria-label="처음으로">${ICON.back}</button><div class="prog"></div>${fsBtn()}</div>
   <div class="stage"><div class="who">${c.svg}<span class="nm">${c.name}</span></div><div class="bubble"><span class="t">몇 단계로 할까요?</span></div></div>
   <div class="levels">${LV.map(l=>`<button class="lv" data-l="${l.n}"><span class="n" style="background:${l.color}">${l.n}</span><span><b>${l.title}</b><small>${l.desc}</small><span class="money">${(mid==='change'?changeMoney(l.n):l.money).map(v=>moneyHTML(v)).join('')}</span></span></button>`).join('')}</div>`;
   $('#bk').onclick=home;
@@ -265,7 +295,7 @@ function start(mid,lv){
 }
 function shell(){
   const c=CH[G.m.who];
-  app.innerHTML=`<div class="top"><button class="ib" id="hm" aria-label="처음으로">${ICON.home}</button><div class="prog" aria-label="별 ${G.solved}개">${[0,1,2,3,4].map(i=>STAR(i<G.solved)).join('')}</div><button class="ib" id="snd" aria-label="소리" aria-pressed="${soundOn}">${ICON.spk}</button></div>
+  app.innerHTML=`<div class="top"><button class="ib" id="hm" aria-label="처음으로">${ICON.home}</button><div class="prog" aria-label="별 ${G.solved}개">${[0,1,2,3,4].map(i=>STAR(i<G.solved)).join('')}</div><button class="ib" id="snd" aria-label="소리" aria-pressed="${soundOn}">${ICON.spk}</button>${fsBtn()}</div>
   <div class="stage"><div class="who" id="who">${c.svg}<span class="nm">${c.name}</span></div><div class="bubble"><span class="t" id="msg"></span><button class="say" id="rep" aria-label="다시 듣기">${ICON.spk}</button></div></div>
   <div class="board" id="board"></div>`;
   $('#hm').onclick=home;
